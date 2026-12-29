@@ -1,0 +1,45 @@
+[package]
+name = "browser-loader"
+version = "0.5.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "webload"
+path = "src/main.rs"
+
+[dependencies]
+encoding_rs = "0.8"
+mime = "0.3"
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "http2", "system-proxy"] }
+thiserror = "2"
+tokio = { version = "1", features = ["rt", "macros", "time", "net", "io-util", "fs", "sync"] }
+url = "2.5"
+bytes = "1"
+getrandom = "0.4"
+http = "1"
+httpdate = "1"
+h3 = "0.0.8"
+h3-quinn = "0.0.10"
+quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
+rustls = { version = "0.23.49", default-features = false, features = ["std", "tls12", "aws_lc_rs"] }
+rustls-native-certs = "0.8"
+rustls-rustcrypto = "=0.1.0-pre.0"
+
+cookie_store = { version = "0.22", default-features = false, features = ["serde_json"] }
+psl = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+brotli-decompressor = "6"
+ruzstd = "0.9.1"
+
+[dev-dependencies]
+p521 = { version = "0.14.1", default-features = false, features = ["ecdsa"] }
+tokio = { version = "1", features = ["io-util", "net", "process"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["tls12"] }
+
+[profile.release]
+strip = true
