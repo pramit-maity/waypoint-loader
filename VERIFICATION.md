@@ -31,7 +31,7 @@ These groups overlap. The URL reference sample comes from url 2.5.9. The network
 
 ## Platform limits
 
-The Windows x64 program and its test executables compiled and linked with the GNU cross-toolchain. Native Windows execution was unavailable. The package includes the executable and Rust project source. Cargo downloads dependency sources, including the C and assembly implementation, when rebuilding. The executable does not need Rust or a separate AWS-LC installation.
+The Windows x64 program and its test executables compiled and linked with the GNU cross-toolchain. The package includes the executable and Rust project source. Cargo downloads dependency sources, including the C and assembly implementation, when rebuilding. The executable does not need Rust or a separate AWS-LC installation.
 
 Windows executable SHA-256
 
