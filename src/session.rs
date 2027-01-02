@@ -121,11 +121,68 @@ impl Jar {
     }
 
     pub fn header(&self, url: &Url, crossed_site: bool, is_post: bool) -> Option<HeaderValue> {
+        self.values(url, crossed_site, is_post, false)
+    }
+    pub fn visible(&self, url: &Url) -> String {
+        self.values(url, false, false, true)
+            .and_then(|v| v.to_str().ok().map(str::to_owned))
+            .unwrap_or_default()
+    }
+    /// Host-only document writes cannot overwrite or evict HTTP-only state.
+    pub fn document_write(&mut self, url: &Url, raw: &str) {
+        if raw.len() > 4096
+            || !matches!(url.scheme(), "http" | "https")
+            || raw.contains(['\r', '\n', '\0'])
+        {
+            return;
+        }
+        let Ok(c) = Cookie::parse(raw, url) else {
+            return;
+        };
+        if !permitted(&c)
+            || c.http_only() == Some(true)
+            || !matches!(&c.domain, CookieDomain::HostOnly(_))
+            || !c.matches(url)
+        {
+            return;
+        }
+        if self
+            .0
+            .iter()
+            .any(|o| o.http_only() == Some(true) && o.name() == c.name() && o.domain.matches(url))
+        {
+            return;
+        }
+        if self.0.len() >= MAX_COUNT
+            || self
+                .0
+                .iter()
+                .filter(|o| o.domain.as_cow() == c.domain.as_cow())
+                .count()
+                >= 128
+        {
+            return;
+        }
+        let Ok(value) = HeaderValue::from_str(raw) else {
+            return;
+        };
+        let mut headers = HeaderMap::new();
+        headers.insert(SET_COOKIE, value);
+        self.receive(url, &headers);
+    }
+    fn values(
+        &self,
+        url: &Url,
+        crossed_site: bool,
+        is_post: bool,
+        script: bool,
+    ) -> Option<HeaderValue> {
         let mut matches: Vec<_> = self
             .0
             .iter()
             .filter(|c| {
                 !c.is_expired()
+                    && (!script || c.http_only() != Some(true))
                     && c.matches(url)
                     && (c.secure() != Some(true) || url.scheme() == "https")
                     && (!crossed_site

@@ -36,7 +36,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 use tokio::io::AsyncWriteExt;
-const USER_AGENT: &str = "Waypoint/0.5.0";
+const USER_AGENT: &str = "Waypoint/0.6.0";
 
 #[cfg(test)]
 mod transport_tests;
@@ -179,6 +179,7 @@ pub struct Loader {
     limits: Limits,
     state: Arc<Mutex<State>>,
     quic: Option<Arc<rustls::ClientConfig>>,
+    revalidate: bool,
     use_cache: bool,
     normalize: bool,
 }
@@ -227,6 +228,7 @@ impl Loader {
             limits,
             state: Arc::default(),
             quic: None,
+            revalidate: false,
             use_cache: true,
             normalize: false,
             asset: None,
@@ -236,6 +238,11 @@ impl Loader {
     pub fn with_http3(mut self) -> Result<Self, LoadError> {
         self.quic = Some(transport::config()?);
         Ok(self)
+    }
+    /// Refresh from the origin even when an intermediary has a fresh copy.
+    pub fn with_revalidation(mut self, on: bool) -> Self {
+        self.revalidate = on;
+        self
     }
     pub fn with_cache(mut self, enable: bool) -> Self {
         self.use_cache = enable;
@@ -247,6 +254,18 @@ impl Loader {
     }
     fn state(&self) -> std::sync::MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+    pub fn document_cookies(&self, url: &Url) -> String {
+        self.state().jar.visible(url)
+    }
+    pub fn store_document_cookies(&self, url: &Url, writes: &[String]) {
+        if writes.is_empty() {
+            return;
+        }
+        let mut state = self.state();
+        for raw in writes.iter().take(32) {
+            state.jar.document_write(url, raw)
+        }
     }
     pub fn clear_cache(&self) {
         self.state().cache.clear();
@@ -367,6 +386,12 @@ impl Loader {
                 http::header::ACCEPT_ENCODING,
                 http::HeaderValue::from_static(decode::ACCEPT),
             );
+            if self.revalidate {
+                headers.insert(
+                    http::header::CACHE_CONTROL,
+                    http::HeaderValue::from_static("no-cache"),
+                );
+            }
             if let Some(policy) = &self.asset {
                 if !(policy.allowed)(&policy.page, &url) {
                     return Err(LoadError::BlockedAsset);
@@ -383,7 +408,8 @@ impl Loader {
                 {
                     headers.insert(COOKIE, value);
                 }
-                let eligible = self.use_cache
+                let eligible = !self.revalidate
+                    && self.use_cache
                     && post.is_none()
                     && output.is_none()
                     && !headers.contains_key(COOKIE);
