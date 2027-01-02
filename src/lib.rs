@@ -36,7 +36,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 use tokio::io::AsyncWriteExt;
-const USER_AGENT: &str = "Waypoint/0.6.0";
+const USER_AGENT: &str = "Waypoint/0.7.0";
 
 #[cfg(test)]
 mod transport_tests;
